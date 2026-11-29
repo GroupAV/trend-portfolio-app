@@ -1,3 +1,4 @@
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -54,10 +55,14 @@ backtest.loc[:, 'bh_rtn_cum'] = backtest['SPY_log_rtn'].cumsum().apply(np.exp)
 cum_cols = ['strategy_rtn_cum_net', 'bh_rtn_cum']
 backtest.loc[:, cum_cols] = backtest[cum_cols] / backtest[cum_cols].iloc[0]
 
-chart = backtest[cum_cols].copy()
-chart.columns = ['Strategy, after costs', 'SPY, held throughout']
 st.subheader(f"Value of 1 invested at the close of {backtest.index[0]:%d %B %Y}")
-st.line_chart(chart)
+fig, ax = plt.subplots(figsize=(10, 5))
+backtest[cum_cols].plot(ax=ax)
+ax.set_ylabel('Value')
+ax.set_xlabel('')
+ax.legend(['2x S&P 500 Trend Portfolio, after costs', 'SPY, held throughout'])
+plt.tight_layout()
+st.pyplot(fig)
 
 # Performance measures as in notebook section 6: from the second backtest day on,
 # BIL as the risk-free rate, SPY as the benchmark
@@ -82,7 +87,7 @@ for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']), ('
     table.loc[name, 'Information ratio'] = active.mean() / active.std() * np.sqrt(periods_per_year)
 
 st.subheader("Performance measures")
-st.dataframe(table.astype(float).round(2))
+st.dataframe(table.astype(float).style.format('{:.2f}', na_rep='-'))   # two decimals everywhere, '-' where there is no value
 
 n_switches = backtest['position'].diff(1).abs().sum()
 st.write(f"Switches per year: {n_switches / (len(backtest) / periods_per_year):.1f}. "
