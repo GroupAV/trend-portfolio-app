@@ -87,7 +87,9 @@ for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']), ('
     table.loc[name, 'Information ratio'] = active.mean() / active.std() * np.sqrt(periods_per_year)
 
 st.subheader("Performance measures")
-st.dataframe(table.astype(float).style.format('{:.2f}', na_rep='-'))   # two decimals everywhere, '-' where there is no value
+# Two decimals everywhere; '+ 0' turns -0.00 into 0.00; '-' where there is no value
+table_display = (table.astype(float).round(2) + 0).map(lambda x: '-' if pd.isna(x) else f'{x:.2f}')
+st.table(table_display)
 
 n_switches = backtest['position'].diff(1).abs().sum()
 st.write(f"Switches per year: {n_switches / (len(backtest) / periods_per_year):.1f}. "
