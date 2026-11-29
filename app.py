@@ -88,7 +88,7 @@ for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']), ('
 
 st.subheader("Performance measures")
 # Two decimals everywhere; '+ 0' turns -0.00 into 0.00; '-' where there is no value
-table_display = (table.astype(float).round(2) + 0).map(lambda x: '-' if pd.isna(x) else f'{x:.2f}')
+table_display = (table.astype(float).round(2) + 0).map(lambda x: 'n/a' if pd.isna(x) else f'{x:.2f}')
 st.table(table_display)
 
 n_switches = backtest['position'].diff(1).abs().sum()
