@@ -4,10 +4,7 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-st.title("2x S&P 500 Trend Portfolio")
-st.write("The portfolio holds SSO (twice the daily return of the S&P 500) while SPY closes above its moving average, "
-         "and BIL (US T-bills) otherwise. Change the inputs to see how the result moves. "
-         "The default values are the ones in our prospectus.")
+st.set_page_config(page_title="2x S&P 500 Trend Portfolio", layout="wide")
 
 # Fixed settings from the strategy specification
 start_download = '2006-01-01'    # earlier than the backtest so the moving average is filled
@@ -17,10 +14,16 @@ end_date = '2026-10-30'          # last backtest day
 tickers = ['SPY', 'SSO', 'BIL']
 periods_per_year = 252
 
-# The three inputs the user can change
-sma_window = st.slider("Moving average window (trading days)", 50, 250, 200, step=10)
-transaction_cost = st.slider("Cost per switch (%)", 0.0, 0.5, 0.10, step=0.05) / 100
-lag = st.radio("Lag: days between the signal and the return it earns", [1, 2], horizontal=True)
+# Sidebar: the page and the three inputs the user can change
+st.sidebar.title("2x S&P 500 Trend Portfolio")
+st.sidebar.caption("Student project, 2270 Financial Modeling, Nova SBE")
+page = st.sidebar.radio("Page", ["Overview", "Performance", "How it works", "Risk and suitability"])
+st.sidebar.divider()
+st.sidebar.subheader("Assumptions")
+sma_window = st.sidebar.slider("Moving average window (trading days)", 50, 250, 200, step=10)
+transaction_cost = st.sidebar.slider("Cost per switch (%)", 0.0, 0.5, 0.10, step=0.05) / 100
+lag = st.sidebar.radio("Lag: days between the signal and the return it earns", [1, 2], horizontal=True)
+st.sidebar.caption("The default values (200 days, 0.10%, lag 1) are the ones in our prospectus.")
 
 
 # st.cache_data keeps the download in memory, so moving a slider does not download the prices again
@@ -52,17 +55,9 @@ backtest = df.loc[start_date:end_date].copy()
 # Growth of 1, as in notebook section 5
 backtest.loc[:, 'strategy_rtn_cum_net'] = backtest['strategy_rtn_net'].cumsum().apply(np.exp)
 backtest.loc[:, 'bh_rtn_cum'] = backtest['SPY_log_rtn'].cumsum().apply(np.exp)
-cum_cols = ['strategy_rtn_cum_net', 'bh_rtn_cum']
+backtest.loc[:, 'sso_rtn_cum'] = backtest['SSO_log_rtn'].cumsum().apply(np.exp)
+cum_cols = ['strategy_rtn_cum_net', 'bh_rtn_cum', 'sso_rtn_cum']
 backtest.loc[:, cum_cols] = backtest[cum_cols] / backtest[cum_cols].iloc[0]
-
-st.subheader(f"Value of 1 invested at the close of {backtest.index[0]:%d %B %Y}")
-fig, ax = plt.subplots(figsize=(10, 5))
-backtest[cum_cols].plot(ax=ax)
-ax.set_ylabel('Value')
-ax.set_xlabel('')
-ax.legend(['2x S&P 500 Trend Portfolio, after costs', 'SPY, held throughout'])
-plt.tight_layout()
-st.pyplot(fig)
 
 # Performance measures as in notebook section 6: from the second backtest day on,
 # BIL as the risk-free rate, SPY as the benchmark
@@ -70,11 +65,13 @@ performance = backtest.iloc[1:].copy()
 rf = performance['BIL_log_rtn']
 spy_ex = performance['SPY_log_rtn'] - rf
 
-table = pd.DataFrame(index=['Strategy, after costs', 'SPY'],
+table = pd.DataFrame(index=['Strategy, after costs', 'SPY, held throughout', 'SSO, held throughout'],
                      columns=['Annualised return (%)', 'Volatility (%)', 'Sharpe ratio',
                               'Beta', 'Alpha (%)', 'Information ratio'])
 
-for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']), ('SPY', performance['SPY_log_rtn'])]:
+for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']),
+                  ('SPY, held throughout', performance['SPY_log_rtn']),
+                  ('SSO, held throughout', performance['SSO_log_rtn'])]:
     ex = rtn - rf
     beta = ex.cov(spy_ex) / spy_ex.var()
     alpha = ex.mean() - beta * spy_ex.mean()
@@ -86,15 +83,158 @@ for name, rtn in [('Strategy, after costs', performance['strategy_rtn_net']), ('
     table.loc[name, 'Alpha (%)'] = 100 * alpha * periods_per_year
     table.loc[name, 'Information ratio'] = active.mean() / active.std() * np.sqrt(periods_per_year)
 
-st.subheader("Performance measures")
-# Two decimals everywhere; '+ 0' turns -0.00 into 0.00; '-' where there is no value
-table_display = (table.astype(float).round(2) + 0).map(lambda x: 'n/a' if pd.isna(x) else f'{x:.2f}')
-st.table(table_display)
+table = table.astype(float)
+table.loc['SPY, held throughout', 'Information ratio'] = np.nan   # SPY has no information ratio against itself
 
+# Rolling one-year beta, as in notebook section 7
+strategy_ex = performance['strategy_rtn_net'] - rf
+rolling_beta = (strategy_ex.rolling(periods_per_year).cov(spy_ex)
+                / spy_ex.rolling(periods_per_year).var())
+
+# Other numbers used on the pages
 n_switches = backtest['position'].diff(1).abs().sum()
-st.write(f"Switches per year: {n_switches / (len(backtest) / periods_per_year):.1f}. "
-         f"Share of days invested in SSO: {backtest['position'].mean():.0%}.")
-st.caption(f"Sample {backtest.index[0]:%d %b %Y} to {backtest.index[-1]:%d %b %Y}, daily data from Yahoo Finance "
-           "(prices adjusted for splits and dividends). Daily log returns; annualised return = exp(252 x mean) - 1, "
-           "volatility x square root of 252; beta not annualised. Information ratio: average return "
-           "above SPY divided by its standard deviation. SPY has no information ratio against itself.")
+switches_per_year = n_switches / (len(backtest) / periods_per_year)
+share_invested = backtest['position'].mean()
+max_drawdown = (backtest['strategy_rtn_cum_net'] / backtest['strategy_rtn_cum_net'].cummax() - 1).min()
+spy_max_drawdown = (backtest['bh_rtn_cum'] / backtest['bh_rtn_cum'].cummax() - 1).min()
+
+last_day = backtest.index[-1]
+last_position = backtest['position'].iloc[-1]
+spy_close = backtest['SPY'].iloc[-1]
+sma_now = backtest['sma'].iloc[-1]
+distance = spy_close / sma_now - 1
+
+
+# Two small functions, because the growth chart and the table appear on more than one page
+def growth_chart():
+    fig, ax = plt.subplots(figsize=(10, 5))
+    backtest[cum_cols].plot(ax=ax)
+    ax.set_ylabel('Value of 1')
+    ax.set_xlabel('')
+    ax.legend(['Strategy, after costs', 'SPY, held throughout', 'SSO, held throughout'])
+    plt.tight_layout()
+    return fig
+
+
+def show_table(t):
+    # Two decimals everywhere; '+ 0' turns -0.00 into 0.00; 'n/a' where there is no value
+    st.table((t.round(2) + 0).map(lambda x: 'n/a' if pd.isna(x) else f'{x:.2f}'))
+
+
+st.title("2x S&P 500 Trend Portfolio")
+st.caption(f"Backtest from {backtest.index[0]:%d %b %Y} to {last_day:%d %b %Y}. "
+           f"Inputs: {sma_window}-day average, {transaction_cost:.2%} per switch, lag of {lag} day(s).")
+
+if page == "Overview":
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        with st.container(border=True):
+            st.caption(f"POSITION AT THE CLOSE OF {last_day:%d %b %Y}")
+            if last_position == 1:
+                st.success("Growth mode")
+                st.header("100% SSO")
+                st.write("ProShares Ultra S&P500: twice the daily return of the S&P 500")
+            else:
+                st.warning("Defensive mode")
+                st.header("100% BIL")
+                st.write("SPDR Bloomberg 1-3 Month T-Bill ETF")
+    with col2:
+        with st.container(border=True):
+            st.caption("WHY")
+            a, b = st.columns(2)
+            a.metric("SPY close", f"${spy_close:,.2f}")
+            b.metric(f"{sma_window}-day average", f"${sma_now:,.2f}")
+            if distance > 0:
+                st.write(f"SPY is {distance:.1%} above its {sma_window}-day average, so the rule holds SSO.")
+            else:
+                st.write(f"SPY is {-distance:.1%} below its {sma_window}-day average, so the rule holds BIL.")
+    with col3:
+        with st.container(border=True):
+            st.caption("NEXT STEP")
+            if last_position == 1:
+                st.write(f"The rule switches to BIL when SPY closes at or below its {sma_window}-day average "
+                         f"(now ${sma_now:,.2f}).")
+            else:
+                st.write(f"The rule switches back to SSO when SPY closes above its {sma_window}-day average "
+                         f"(now ${sma_now:,.2f}).")
+            st.warning("SSO aims for twice the daily return of the S&P 500, so losses are doubled too.")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        with st.container(border=True):
+            st.subheader("Performance")
+            st.pyplot(growth_chart())
+            a, b, c = st.columns(3)
+            a.metric("Annualised return", f"{table.loc['Strategy, after costs', 'Annualised return (%)']:.2f}%")
+            b.metric("Volatility", f"{table.loc['Strategy, after costs', 'Volatility (%)']:.2f}%")
+            c.metric("Sharpe ratio", f"{table.loc['Strategy, after costs', 'Sharpe ratio']:.2f}")
+    with col2:
+        with st.container(border=True):
+            st.subheader("Market exposure")
+            fig, ax = plt.subplots(figsize=(10, 5))
+            rolling_beta.plot(ax=ax)
+            ax.axhline(1, color='grey', linestyle='--', linewidth=1)
+            ax.axhline(0, color='black', linestyle=':', linewidth=0.8)
+            ax.set_ylabel('Rolling one-year beta against SPY')
+            ax.set_xlabel('')
+            plt.tight_layout()
+            st.pyplot(fig)
+            st.metric("Rolling beta over the last year", f"{rolling_beta.iloc[-1]:.2f}")
+            st.write(f"Over the full sample the beta is {table.loc['Strategy, after costs', 'Beta']:.2f}: "
+                     "about 2 while the rule holds SSO, about 0 while it holds BIL.")
+
+if page == "Performance":
+    st.subheader(f"Value of 1 invested at the close of {backtest.index[0]:%d %B %Y}")
+    st.pyplot(growth_chart())
+    st.subheader("Performance measures")
+    show_table(table)
+    a, b, c, d = st.columns(4)
+    a.metric("Switches per year", f"{switches_per_year:.1f}")
+    b.metric("Days invested in SSO", f"{share_invested:.0%}")
+    c.metric("Maximum drawdown, strategy", f"{max_drawdown:.1%}")
+    d.metric("Maximum drawdown, SPY", f"{spy_max_drawdown:.1%}")
+    st.caption("Daily log returns; annualised return = exp(252 x mean) - 1, volatility x square root of 252; "
+               "beta not annualised; alpha and beta against SPY on daily excess returns over BIL. "
+               "Information ratio: average return above SPY divided by its standard deviation. "
+               "Maximum drawdown: the largest fall from a previous high.")
+
+if page == "How it works":
+    st.subheader("The rule")
+    st.markdown(f"""
+1. Every day at the close, compare the SPY adjusted close with its {sma_window}-day simple moving average.
+2. SPY above its average: hold 100% SSO. At or below: hold 100% BIL. There are no partial weights.
+3. The position decided at a close earns the returns from {lag} trading day(s) later on.
+4. Each switch costs {transaction_cost:.2%} of the portfolio, for selling one fund and buying the other.
+""")
+    st.subheader("What the rule did in the backtest")
+    fig, ax = plt.subplots(2, sharex=True, figsize=(10, 6))
+    backtest[['SPY', 'sma']].plot(ax=ax[0])
+    backtest['position'].plot(ax=ax[1])
+    ax[0].legend(['SPY adjusted close', f'{sma_window}-day moving average'])
+    ax[1].set_ylabel('1 = SSO, 0 = BIL')
+    ax[1].set_xlabel('')
+    plt.tight_layout()
+    st.pyplot(fig)
+    st.subheader("Data and assumptions")
+    st.markdown("""
+- Daily closing prices of SPY, SSO and BIL from Yahoo Finance, adjusted for splits and dividends.
+- The funds' fees and the cost of SSO's leverage are already in their prices.
+- BIL is the risk-free rate. SPY is the benchmark and the market for alpha and beta.
+- Taxes and currency effects are left out.
+""")
+
+if page == "Risk and suitability":
+    st.subheader("Main risks")
+    st.markdown(f"""
+- **Leverage:** SSO doubles daily moves in both directions. A fall of 10% in one day costs the portfolio about 20%.
+- **Fast crashes:** the rule only reacts at the close, after SPY has fallen below its average. It does not protect against a sharp fall within a single day.
+- **False signals:** in sideways markets SPY crosses its average often, and each switch costs money. In the backtest the rule switched {switches_per_year:.1f} times a year.
+- **One market:** the portfolio holds either the US stock market with leverage or T-bills, nothing else.
+- **Past results:** the backtest covers one sample, and the 200-day rule was well known before it.
+""")
+    st.subheader("Suitability")
+    st.info("To be filled in from page 1 of the prospectus (target client, decided by the group).")
+
+st.divider()
+st.caption("Student project for 2270 Financial Modeling at Nova SBE. Not an offer and not investment advice. "
+           "Past performance does not predict future returns.")
