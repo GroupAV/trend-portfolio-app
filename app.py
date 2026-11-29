@@ -206,12 +206,15 @@ if page == "How it works":
 3. The position decided at a close earns the returns from {lag} trading day(s) later on.
 4. Each switch costs {transaction_cost:.2%} of the portfolio, for selling one fund and buying the other.
 """)
-    st.subheader("What the rule did in the backtest")
-    fig, ax = plt.subplots(2, sharex=True, figsize=(10, 6))
-    backtest[['SPY', 'sma']].plot(ax=ax[0])
-    backtest['position'].plot(ax=ax[1])
+    st.subheader("What the rule did in one year")
+    year = st.selectbox("Year", [str(y) for y in range(2007, 2027)], index=1)   # 2008 first: the crisis year
+    fig, ax = plt.subplots(2, sharex=True, figsize=(10, 6), height_ratios=[3, 1])
+    backtest.loc[year, ['SPY', 'sma']].plot(ax=ax[0])
+    backtest.loc[year, 'position'].plot(ax=ax[1], drawstyle='steps-post')   # steps: the position jumps, it does not slide
+    ax[0].set_title(f'SPY, its {sma_window}-day average and the position in {year}')
     ax[0].legend(['SPY adjusted close', f'{sma_window}-day moving average'])
-    ax[1].set_ylabel('1 = SSO, 0 = BIL')
+    ax[1].set_yticks([0, 1])
+    ax[1].set_yticklabels(['BIL', 'SSO'])
     ax[1].set_xlabel('')
     plt.tight_layout()
     st.pyplot(fig)
