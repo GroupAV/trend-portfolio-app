@@ -112,6 +112,8 @@ last_position = backtest['position'].iloc[-1]
 spy_close = backtest['SPY'].iloc[-1]
 sma_now = backtest['sma'].iloc[-1]
 distance = spy_close / sma_now - 1
+last_switch = backtest.index[backtest['position'].diff(1).abs() == 1][-1]   # last day the position changed
+days_held = len(backtest.loc[last_switch:]) - 1
 
 
 # Two small functions, because the growth chart and the table appear on more than one page
@@ -143,13 +145,12 @@ if page == "Overview":
         with st.container(border=True, height=box_top):
             st.caption(f"POSITION AT THE CLOSE OF {last_day:%d %b %Y}")
             if last_position == 1:
-                st.markdown("**Growth mode**")
-                st.header("100% SSO")
+                st.metric("Growth mode", "100% SSO")
                 st.write("ProShares Ultra S&P500: twice the daily return of the S&P 500")
             else:
-                st.markdown("**Defensive mode**")
-                st.header("100% BIL")
+                st.metric("Defensive mode", "100% BIL")
                 st.write("SPDR Bloomberg 1-3 Month T-Bill ETF")
+            st.caption(f"Held since the switch on {last_switch:%d %b %Y}, {days_held} trading days ago.")
     with col2:
         with st.container(border=True, height=box_top):
             st.caption("WHY")
@@ -169,6 +170,8 @@ if page == "Overview":
             else:
                 st.write(f"The rule switches back to SSO when SPY closes above its {sma_window}-day average "
                          f"(now ${sma_now:,.2f}).")
+            st.write(f"In the backtest the rule switched {switches_per_year:.1f} times a year "
+                     f"and held SSO on {share_invested:.0%} of the days.")
             st.caption("SSO aims for twice the daily return of the S&P 500, so losses are doubled too.")
 
     col1, col2 = st.columns(2)
