@@ -137,9 +137,10 @@ st.caption(f"Backtest from {backtest.index[0]:%d %b %Y} to {last_day:%d %b %Y}. 
            f"Inputs: {sma_window}-day average, {transaction_cost:.2%} per switch, lag of {lag} day(s).")
 
 if page == "Overview":
+    box_top, box_bottom = 280, 640   # fixed heights in pixels, so the boxes in each row line up
     col1, col2, col3 = st.columns(3)
     with col1:
-        with st.container(border=True):
+        with st.container(border=True, height=box_top):
             st.caption(f"POSITION AT THE CLOSE OF {last_day:%d %b %Y}")
             if last_position == 1:
                 st.markdown("**Growth mode**")
@@ -150,7 +151,7 @@ if page == "Overview":
                 st.header("100% BIL")
                 st.write("SPDR Bloomberg 1-3 Month T-Bill ETF")
     with col2:
-        with st.container(border=True):
+        with st.container(border=True, height=box_top):
             st.caption("WHY")
             a, b = st.columns(2)
             a.metric("SPY close", f"${spy_close:,.2f}")
@@ -160,7 +161,7 @@ if page == "Overview":
             else:
                 st.write(f"SPY is {-distance:.1%} below its {sma_window}-day average, so the rule holds BIL.")
     with col3:
-        with st.container(border=True):
+        with st.container(border=True, height=box_top):
             st.caption("NEXT STEP")
             if last_position == 1:
                 st.write(f"The rule switches to BIL when SPY closes at or below its {sma_window}-day average "
@@ -172,7 +173,7 @@ if page == "Overview":
 
     col1, col2 = st.columns(2)
     with col1:
-        with st.container(border=True):
+        with st.container(border=True, height=box_bottom):
             st.subheader("Performance")
             st.pyplot(growth_chart())
             a, b, c = st.columns(3)
@@ -180,7 +181,7 @@ if page == "Overview":
             b.metric("Volatility", f"{table.loc['Strategy, after costs', 'Volatility (%)']:.2f}%")
             c.metric("Sharpe ratio", f"{table.loc['Strategy, after costs', 'Sharpe ratio']:.2f}")
     with col2:
-        with st.container(border=True):
+        with st.container(border=True, height=box_bottom):
             st.subheader("Market exposure")
             fig, ax = plt.subplots(figsize=(10, 5))
             rolling_beta.plot(ax=ax, color=navy, linewidth=1.2)
