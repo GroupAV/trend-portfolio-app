@@ -6,6 +6,15 @@ import yfinance as yf
 
 st.set_page_config(page_title="2x S&P 500 Trend Portfolio", layout="wide")
 
+# One colour set for every chart: navy for the strategy, grey for SPY, light blue for SSO
+navy, grey, light_blue = '#0B2545', '#8D99AE', '#5B8DB8'
+plt.rcParams['axes.spines.top'] = False
+plt.rcParams['axes.spines.right'] = False
+plt.rcParams['axes.edgecolor'] = grey
+plt.rcParams['axes.titlecolor'] = navy
+plt.rcParams['axes.labelcolor'] = navy
+plt.rcParams['font.size'] = 11
+
 # Fixed settings from the strategy specification
 start_download = '2006-01-01'    # earlier than the backtest so the moving average is filled
 end_download = '2026-10-31'      # yf.download excludes its end date, so one day after end_date
@@ -108,8 +117,10 @@ distance = spy_close / sma_now - 1
 # Two small functions, because the growth chart and the table appear on more than one page
 def growth_chart():
     fig, ax = plt.subplots(figsize=(10, 5))
-    backtest[cum_cols].plot(ax=ax)
-    ax.set_ylabel('Value of 1')
+    backtest[cum_cols].plot(ax=ax, color=[navy, grey, light_blue], linewidth=1.3)
+    ax.set_yscale('log')                                  # as Figure 1: equal distances = equal percentage changes
+    ax.set_yticks([0.2, 0.5, 1, 2, 5, 10], ['0.2', '0.5', '1', '2', '5', '10'])
+    ax.set_ylabel('Value of 1 (log scale)')
     ax.set_xlabel('')
     ax.legend(['Strategy, after costs', 'SPY, held throughout', 'SSO, held throughout'])
     plt.tight_layout()
@@ -131,11 +142,11 @@ if page == "Overview":
         with st.container(border=True):
             st.caption(f"POSITION AT THE CLOSE OF {last_day:%d %b %Y}")
             if last_position == 1:
-                st.success("Growth mode")
+                st.markdown("**Growth mode**")
                 st.header("100% SSO")
                 st.write("ProShares Ultra S&P500: twice the daily return of the S&P 500")
             else:
-                st.warning("Defensive mode")
+                st.markdown("**Defensive mode**")
                 st.header("100% BIL")
                 st.write("SPDR Bloomberg 1-3 Month T-Bill ETF")
     with col2:
@@ -157,7 +168,7 @@ if page == "Overview":
             else:
                 st.write(f"The rule switches back to SSO when SPY closes above its {sma_window}-day average "
                          f"(now ${sma_now:,.2f}).")
-            st.warning("SSO aims for twice the daily return of the S&P 500, so losses are doubled too.")
+            st.caption("SSO aims for twice the daily return of the S&P 500, so losses are doubled too.")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -172,9 +183,9 @@ if page == "Overview":
         with st.container(border=True):
             st.subheader("Market exposure")
             fig, ax = plt.subplots(figsize=(10, 5))
-            rolling_beta.plot(ax=ax)
-            ax.axhline(1, color='grey', linestyle='--', linewidth=1)
-            ax.axhline(0, color='black', linestyle=':', linewidth=0.8)
+            rolling_beta.plot(ax=ax, color=navy, linewidth=1.2)
+            ax.axhline(1, color=grey, linestyle='--', linewidth=1)
+            ax.axhline(0, color=grey, linestyle=':', linewidth=0.8)
             ax.set_ylabel('Rolling one-year beta against SPY')
             ax.set_xlabel('')
             plt.tight_layout()
@@ -209,8 +220,8 @@ if page == "How it works":
     st.subheader("What the rule did in one year")
     year = st.selectbox("Year", [str(y) for y in range(2007, 2027)], index=1)   # 2008 first: the crisis year
     fig, ax = plt.subplots(2, sharex=True, figsize=(10, 6), height_ratios=[3, 1])
-    backtest.loc[year, ['SPY', 'sma']].plot(ax=ax[0])
-    backtest.loc[year, 'position'].plot(ax=ax[1], drawstyle='steps-post')   # steps: the position jumps, it does not slide
+    backtest.loc[year, ['SPY', 'sma']].plot(ax=ax[0], color=[navy, grey])
+    backtest.loc[year, 'position'].plot(ax=ax[1], drawstyle='steps-post', color=navy)   # steps: the position jumps, it does not slide
     ax[0].set_title(f'SPY, its {sma_window}-day average and the position in {year}')
     ax[0].legend(['SPY adjusted close', f'{sma_window}-day moving average'])
     ax[1].set_yticks([0, 1])
@@ -236,7 +247,7 @@ if page == "Risk and suitability":
 - **Past results:** the backtest covers one sample, and the 200-day rule was well known before it.
 """)
     st.subheader("Suitability")
-    st.info("To be filled in from page 1 of the prospectus (target client, decided by the group).")
+    st.write("To be filled in from page 1 of the prospectus (target client, decided by the group).")
 
 st.divider()
 st.caption("Student project for 2270 Financial Modeling at Nova SBE. Not an offer and not investment advice. "
