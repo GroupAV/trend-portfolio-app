@@ -1,5 +1,7 @@
-streamlit
-yfinance
-pandas
-numpy
-matplotlib
+[theme]
+base = "light"
+primaryColor = "#0B2545"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF2F7"
+textColor = "#0B2545"
+font = "sans serif"
