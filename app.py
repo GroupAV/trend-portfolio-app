@@ -26,7 +26,7 @@ periods_per_year = 252
 # Sidebar: the page and the three inputs the user can change
 st.sidebar.title("2x S&P 500 Trend Portfolio")
 st.sidebar.caption("Student project, 2270 Financial Modeling, Nova SBE")
-page = st.sidebar.radio("Page", ["Overview", "Performance", "How it works", "Risk and suitability"])
+page = st.sidebar.radio("Page", ["Overview", "Today's signal", "Performance", "How it works", "Risk and suitability"])
 st.sidebar.divider()
 st.sidebar.subheader("Assumptions")
 sma_window = st.sidebar.slider("Moving average window (trading days)", 50, 250, 200, step=10)
@@ -44,6 +44,14 @@ def load_prices():
 
 
 df = load_prices().copy()
+
+
+# Separate, recent download for the page "Today's signal"; it is not used by the backtest.
+# ttl=900: the latest price is fetched again at most every 15 minutes
+@st.cache_data(ttl=900)
+def load_latest_spy():
+    data = yf.download('SPY', period='2y', interval='1d', auto_adjust=True, progress=False)
+    return data['Close']['SPY']
 
 # Same lines as notebook sections 3 and 4
 df.loc[:, 'SPY_log_rtn'] = np.log(df['SPY']).diff(1)
@@ -197,6 +205,38 @@ if page == "Overview":
             st.metric("Rolling beta over the last year", f"{rolling_beta.iloc[-1]:.2f}")
             st.write(f"Over the full sample the beta is {table.loc['Strategy, after costs', 'Beta']:.2f}: "
                      "about 2 while the rule holds SSO, about 0 while it holds BIL.")
+
+if page == "Today's signal":
+    spy_live = load_latest_spy()
+    sma_live = spy_live.rolling(window=sma_window).mean()
+    price_now = spy_live.iloc[-1]
+    average_now = sma_live.iloc[-1]
+    in_sso_yesterday = spy_live.iloc[-2] > sma_live.iloc[-2]   # position decided at the previous close
+    in_sso_today = price_now > average_now                      # position if the latest price were the close
+    gap = price_now / average_now - 1
+
+    st.subheader(f"Signal with the latest SPY price ({spy_live.index[-1]:%d %b %Y})")
+    a, b, c = st.columns(3)
+    a.metric("SPY, latest price", f"${price_now:,.2f}")
+    b.metric(f"{sma_window}-day average", f"${average_now:,.2f}")
+    c.metric("Distance to the average", f"{gap:+.1%}")
+
+    with st.container(border=True):
+        if in_sso_today == in_sso_yesterday:
+            st.metric("At today's close", "Hold " + ("SSO" if in_sso_today else "BIL"))
+            st.write("No trade: SPY is on the same side of its average as at the previous close.")
+        else:
+            st.metric("At today's close", "Switch to " + ("SSO" if in_sso_today else "BIL"))
+            st.write("SPY has crossed its average since the previous close: sell "
+                     + ("BIL and buy SSO" if in_sso_today else "SSO and buy BIL") + " at the close.")
+        if abs(gap) < 0.005:
+            st.write("SPY is within 0.5% of its average, so the signal can still change before the close. "
+                     "Check again in the last minutes of trading.")
+
+    st.caption("The latest price comes from Yahoo Finance and can be delayed by about 15 minutes. While the "
+               "market is open it is not yet the close, so the signal is only final at the close (4 pm New York, "
+               "9 pm Lisbon). This page is separate from the backtest, which ends on 30 October 2026. The rule "
+               "uses the moving-average window chosen in the sidebar. For illustration only, not investment advice.")
 
 if page == "Performance":
     st.subheader(f"Value of 1 invested at the close of {backtest.index[0]:%d %B %Y}")
