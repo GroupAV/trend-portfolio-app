@@ -147,7 +147,7 @@ st.caption(f"Backtest from {backtest.index[0]:%d %b %Y} to {last_day:%d %b %Y}. 
            f"Inputs: {sma_window}-day average, {transaction_cost:.2%} per switch, lag of {lag} day(s).")
 
 if page == "Overview":
-    box_top, box_bottom = 280, 640   # fixed heights in pixels, so the boxes in each row line up
+    box_top = 280   # fixed height in pixels, so the three boxes in the top row line up
     col1, col2, col3 = st.columns(3)
     with col1:
         with st.container(border=True, height=box_top):
@@ -184,15 +184,18 @@ if page == "Overview":
 
     col1, col2 = st.columns(2)
     with col1:
-        with st.container(border=True, height=box_bottom):
+        with st.container(border=True):
             st.subheader("Performance")
             st.pyplot(growth_chart())
             a, b, c = st.columns(3)
             a.metric("Annualised return", f"{table.loc['Strategy, after costs', 'Annualised return (%)']:.2f}%")
             b.metric("Volatility", f"{table.loc['Strategy, after costs', 'Volatility (%)']:.2f}%")
             c.metric("Sharpe ratio", f"{table.loc['Strategy, after costs', 'Sharpe ratio']:.2f}")
+            st.caption("Strategy after costs. SPY over the same period: "
+                       f"{table.loc['SPY, held throughout', 'Annualised return (%)']:.2f}% a year, "
+                       f"Sharpe ratio {table.loc['SPY, held throughout', 'Sharpe ratio']:.2f}.")
     with col2:
-        with st.container(border=True, height=box_bottom):
+        with st.container(border=True):
             st.subheader("Market exposure")
             fig, ax = plt.subplots(figsize=(10, 5))
             rolling_beta.plot(ax=ax, color=navy, linewidth=1.2)
@@ -202,9 +205,11 @@ if page == "Overview":
             ax.set_xlabel('')
             plt.tight_layout()
             st.pyplot(fig)
-            st.metric("Rolling beta over the last year", f"{rolling_beta.iloc[-1]:.2f}")
-            st.write(f"Over the full sample the beta is {table.loc['Strategy, after costs', 'Beta']:.2f}: "
-                     "about 2 while the rule holds SSO, about 0 while it holds BIL.")
+            a, b, c = st.columns(3)
+            a.metric("Beta, last year", f"{rolling_beta.iloc[-1]:.2f}")
+            b.metric("Beta, full sample", f"{table.loc['Strategy, after costs', 'Beta']:.2f}")
+            c.metric("Days in SSO", f"{share_invested:.0%}")
+            st.caption("Beta is about 2 while the rule holds SSO and about 0 while it holds BIL.")
 
 if page == "Today's signal":
     spy_live = load_latest_spy()
@@ -214,10 +219,13 @@ if page == "Today's signal":
     in_sso_yesterday = spy_live.iloc[-2] > sma_live.iloc[-2]   # position decided at the previous close
     in_sso_today = price_now > average_now                      # position if the latest price were the close
     gap = price_now / average_now - 1
+    day_change = price_now / spy_live.iloc[-2] - 1
+    live_position = (spy_live > sma_live).astype(int)
+    live_switch = live_position.index[live_position.diff(1).abs() == 1][-1]   # last time SPY crossed its average
 
     st.subheader(f"Signal with the latest SPY price ({spy_live.index[-1]:%d %b %Y})")
     a, b, c = st.columns(3)
-    a.metric("SPY, latest price", f"${price_now:,.2f}")
+    a.metric("SPY, latest price", f"${price_now:,.2f}", f"{day_change:+.2%} on the day")
     b.metric(f"{sma_window}-day average", f"${average_now:,.2f}")
     c.metric("Distance to the average", f"{gap:+.1%}")
 
@@ -229,9 +237,24 @@ if page == "Today's signal":
             st.metric("At today's close", "Switch to " + ("SSO" if in_sso_today else "BIL"))
             st.write("SPY has crossed its average since the previous close: sell "
                      + ("BIL and buy SSO" if in_sso_today else "SSO and buy BIL") + " at the close.")
+        st.caption(f"Last crossing of the average: {live_switch:%d %b %Y}.")
         if abs(gap) < 0.005:
             st.write("SPY is within 0.5% of its average, so the signal can still change before the close. "
                      "Check again in the last minutes of trading.")
+
+    st.subheader("SPY and its average over the last year")
+    last_year = spy_live.index[-periods_per_year:]
+    fig, ax = plt.subplots(figsize=(10, 4))
+    ax.fill_between(last_year, spy_live.loc[last_year].min() * 0.97, spy_live.loc[last_year].max() * 1.03,
+                    where=live_position.loc[last_year] == 1, color=light_blue, alpha=0.12, linewidth=0)
+    ax.plot(last_year, spy_live.loc[last_year], color=navy, linewidth=1.3)
+    ax.plot(last_year, sma_live.loc[last_year], color=grey, linewidth=1.3)
+    ax.plot([last_year[-1]], [price_now], 'o', color=navy)              # the latest price
+    ax.legend(['Days on which the rule holds SSO', 'SPY', f'{sma_window}-day average'], loc='upper left')
+    ax.set_xlabel('')
+    ax.set_ylabel('USD')
+    plt.tight_layout()
+    st.pyplot(fig)
 
     st.caption("The latest price comes from Yahoo Finance and can be delayed by about 15 minutes. While the "
                "market is open it is not yet the close, so the signal is only final at the close (4 pm New York, "
