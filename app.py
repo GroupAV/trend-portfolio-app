@@ -216,9 +216,20 @@ if page == "Today's signal":
     sma_live = spy_live.rolling(window=sma_window).mean()
     price_now = spy_live.iloc[-1]
     average_now = sma_live.iloc[-1]
-    in_sso_yesterday = spy_live.iloc[-2] > sma_live.iloc[-2]   # position decided at the previous close
-    in_sso_today = price_now > average_now                      # position if the latest price were the close
     gap = price_now / average_now - 1
+    band = 0.0025   # as in the prospectus and notebook section 8: no trade while SPY is within 0.25% of its average
+
+    # Same loop as notebook section 8: keep yesterday's position whenever SPY is within the band
+    signal = (spy_live > sma_live).astype(int)
+    near = (spy_live / sma_live - 1).abs() < band
+    position_band = np.zeros(len(spy_live))
+    for i in range(1, len(spy_live)):
+        if near.iloc[i]:
+            position_band[i] = position_band[i - 1]
+        else:
+            position_band[i] = signal.iloc[i]
+    in_sso_yesterday = position_band[-2] == 1   # position held now, decided at the previous close
+    in_sso_today = position_band[-1] == 1       # position at today's close if the latest price were the close
     day_change = price_now / spy_live.iloc[-2] - 1
     live_position = (spy_live > sma_live).astype(int)
     live_switch = live_position.index[live_position.diff(1).abs() == 1][-1]   # last time SPY crossed its average
@@ -227,10 +238,14 @@ if page == "Today's signal":
     a, b, c = st.columns(3)
     a.metric("SPY, latest price", f"${price_now:,.2f}", f"{day_change:+.2%} on the day")
     b.metric(f"{sma_window}-day average", f"${average_now:,.2f}")
-    c.metric("Distance to the average", f"{gap:+.1%}")
+    c.metric("Distance to the average", f"{gap:+.2%}")
 
     with st.container(border=True):
-        if in_sso_today == in_sso_yesterday:
+        if abs(gap) < band:
+            st.metric("At today's close", "Hold " + ("SSO" if in_sso_yesterday else "BIL"))
+            st.write("SPY is within 0.25% of its average: too close to call, so no trade today. "
+                     "Check again at tomorrow's close.")
+        elif in_sso_today == in_sso_yesterday:
             st.metric("At today's close", "Hold " + ("SSO" if in_sso_today else "BIL"))
             st.write("No trade: SPY is on the same side of its average as at the previous close.")
         else:
@@ -238,9 +253,8 @@ if page == "Today's signal":
             st.write("SPY has crossed its average since the previous close: sell "
                      + ("BIL and buy SSO" if in_sso_today else "SSO and buy BIL") + " at the close.")
         st.caption(f"Last crossing of the average: {live_switch:%d %b %Y}.")
-        if abs(gap) < 0.005:
-            st.write("SPY is within 0.5% of its average, so the signal can still change before the close. "
-                     "Check again in the last minutes of trading.")
+        if abs(gap) < 0.01:
+            st.caption("SPY is within 1% of its average, so check again in the last minutes of trading.")
 
     st.subheader("SPY and its average over the last year")
     last_year = spy_live.index[-periods_per_year:]
@@ -314,7 +328,10 @@ if page == "Risk and suitability":
 - **Past results:** the backtest covers one sample, and the 200-day rule was well known before it.
 """)
     st.subheader("Suitability")
-    st.write("To be filled in from page 1 of the prospectus (target client, decided by the group).")
+    st.write("For US retail investors who want more than the index over ten years or more, fear a long bear "
+             "market more than a sudden crash, and can stick to the rule through years in which it trails the "
+             "index. Best held as one part of an equity portfolio next to an index fund, in a retirement account "
+             "(IRA), where the switches are not taxed.")
 
 st.divider()
 st.caption("Student project for 2270 Financial Modeling at Nova SBE. Not an offer and not investment advice. "
