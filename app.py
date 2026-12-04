@@ -6,13 +6,13 @@ import yfinance as yf
 
 st.set_page_config(page_title="2x S&P 500 Leverage Rotation Portfolio", layout="wide")
 
-# One colour set for every chart: navy for the portfolio, grey for SPY, light blue for SSO
-navy, grey, light_blue = '#0B2545', '#8D99AE', '#5B8DB8'
+# One colour set for every chart: dark green for the portfolio, grey for SPY, light green for SSO
+navy, grey, light_blue = '#325E5B', '#9AA5A3', '#7FA8A3'
 plt.rcParams['axes.spines.top'] = False
 plt.rcParams['axes.spines.right'] = False
 plt.rcParams['axes.edgecolor'] = grey
 plt.rcParams['axes.titlecolor'] = navy
-plt.rcParams['axes.labelcolor'] = navy
+plt.rcParams['axes.labelcolor'] = '#1E1E1E'
 plt.rcParams['font.size'] = 11
 
 # Fixed settings from the strategy specification
