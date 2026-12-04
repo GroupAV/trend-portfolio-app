@@ -143,6 +143,7 @@ def show_table(t):
 
 
 st.title("2x S&P 500 Leverage Rotation Portfolio")
+st.caption("Based on the Leverage Rotation Strategy of Gayed and Bilello (2016); full reference at the bottom of the page.")
 st.caption(f"Backtest from {backtest.index[0]:%d %b %Y} to {last_day:%d %b %Y}. "
            f"Inputs: {sma_window}-day average, {transaction_cost:.2%} per switch, lag of {lag} day(s).")
 
@@ -334,5 +335,7 @@ if page == "Risk and suitability":
              "(IRA), where the switches are not taxed.")
 
 st.divider()
+st.caption("Source of the rule: Gayed, M. A., & Bilello, C. (2016). Leverage for the long run: A systematic approach "
+           "to managing risk and magnifying returns in stocks. SSRN. https://ssrn.com/abstract=2741701")
 st.caption("Student project for 2270 Financial Modeling at Nova SBE. Not an offer and not investment advice. "
            "Past performance does not predict future returns.")
