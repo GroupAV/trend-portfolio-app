@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-st.set_page_config(page_title="2x S&P 500 Trend Portfolio", layout="wide")
+st.set_page_config(page_title="2x S&P 500 Leverage Rotation Portfolio", layout="wide")
 
 # One colour set for every chart: navy for the strategy, grey for SPY, light blue for SSO
 navy, grey, light_blue = '#0B2545', '#8D99AE', '#5B8DB8'
@@ -24,7 +24,7 @@ tickers = ['SPY', 'SSO', 'BIL']
 periods_per_year = 252
 
 # Sidebar: the page and the three inputs the user can change
-st.sidebar.title("2x S&P 500 Trend Portfolio")
+st.sidebar.title("2x S&P 500 Leverage Rotation Portfolio")
 st.sidebar.caption("Student project, 2270 Financial Modeling, Nova SBE")
 page = st.sidebar.radio("Page", ["Overview", "Today's signal", "Performance", "How it works", "Risk and suitability"])
 st.sidebar.divider()
@@ -142,7 +142,7 @@ def show_table(t):
     st.table((t.round(2) + 0).map(lambda x: 'n/a' if pd.isna(x) else f'{x:.2f}'))
 
 
-st.title("2x S&P 500 Trend Portfolio")
+st.title("2x S&P 500 Leverage Rotation Portfolio")
 st.caption(f"Backtest from {backtest.index[0]:%d %b %Y} to {last_day:%d %b %Y}. "
            f"Inputs: {sma_window}-day average, {transaction_cost:.2%} per switch, lag of {lag} day(s).")
 
