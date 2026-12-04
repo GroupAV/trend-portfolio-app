@@ -6,8 +6,11 @@ import yfinance as yf
 
 st.set_page_config(page_title="2x S&P 500 Leverage Rotation Portfolio", layout="wide")
 
+# Headings in the portfolio's green; the body text stays black (set in .streamlit/config.toml)
+st.markdown("<style>h1, h2, h3 {color: #1F5F5B;}</style>", unsafe_allow_html=True)
+
 # One colour set for every chart: dark green for the portfolio, grey for SPY, light green for SSO
-navy, grey, light_blue = '#325E5B', '#9AA5A3', '#7FA8A3'
+navy, grey, light_blue = '#1F5F5B', '#9AA5A3', '#7FA8A3'
 plt.rcParams['axes.spines.top'] = False
 plt.rcParams['axes.spines.right'] = False
 plt.rcParams['axes.edgecolor'] = grey
@@ -179,7 +182,8 @@ def show_table(t):
 
 
 st.title("2x S&P 500 Leverage Rotation Portfolio")
-st.header(page, divider="gray")   # the page you are on
+st.header(page)   # the page you are on
+st.markdown(f"<hr style='margin-top: 0; border: none; border-top: 2px solid {navy};'>", unsafe_allow_html=True)
 
 if page == "Overview":
     st.subheader("The rule")
